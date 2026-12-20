@@ -1,0 +1,69 @@
+name: Update Vienna Daily Briefing
+
+on:
+  workflow_dispatch:
+  schedule:
+    # Daily fallback at 07:30 UTC (08:30 CET in winter / 09:30 CEST in summer)
+    - cron: '30 7 * * *'
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Rebuild index.html from published Google Doc
+        env:
+          DOC_URL: ${{ vars.DOC_URL }}
+        run: |
+          if [ -n "$DOC_URL" ]; then
+            python3 scripts/build.py
+          else
+            echo "DOC_URL repository variable not set yet — keeping existing index.html"
+          fi
+
+      - name: Commit updated index.html if changed
+        run: |
+          if git diff --quiet index.html; then
+            echo "No changes to index.html"
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add index.html
+            git commit -m "Update daily briefing ($(date -u +%Y-%m-%d))"
+            git push
+          fi
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: '.'
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
