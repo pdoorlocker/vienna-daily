@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fetch a published Google Doc HTML page and wrap it in a magazine-editorial UI."""
+"""Fetch a published Google Doc HTML page and wrap it in an editorial journal UI."""
 
 import datetime
 import html
@@ -28,10 +28,12 @@ def unwrap_google_redirect(href: str) -> str:
 
 ALLOWED_TAGS = {
     "h1", "h2", "h3", "h4", "p", "ul", "ol", "li", "strong", "b", "em", "i",
-    "a", "br", "hr", "table", "thead", "tbody", "tr", "th", "td",
+    "a", "br", "hr", "table", "tr", "th", "td",
 }
 SKIP_TAGS = {"style", "script", "head", "title", "meta"}
 VOID_TAGS = {"br", "hr"}
+# Ignore structural wrappers that Google Docs exports in invalid order
+IGNORE_WRAPPER_TAGS = {"thead", "tbody", "tfoot", "colgroup", "col"}
 
 
 class CleanDocParser(HTMLParser):
@@ -54,13 +56,16 @@ class CleanDocParser(HTMLParser):
         if tag in SKIP_TAGS:
             self.skip_depth += 1
             return
-        if self.skip_depth > 0:
+        if self.skip_depth > 0 or tag in IGNORE_WRAPPER_TAGS:
             return
         if tag == "table":
-            self.out.append('<div class="table-wrap"><table>')
+            self.out.append("<table>")
             self.open_tags.append("table")
             return
         if tag in ALLOWED_TAGS:
+            # Avoid <p> inside <td>/<th> (Google Docs wraps every cell in <p>)
+            if tag == "p" and self.open_tags and self.open_tags[-1] in ("td", "th"):
+                return
             attr_str = ""
             if tag == "a":
                 href = ""
@@ -85,98 +90,340 @@ class CleanDocParser(HTMLParser):
         if tag in SKIP_TAGS and self.skip_depth > 0:
             self.skip_depth -= 1
             return
-        if not self.in_body or self.skip_depth > 0:
+        if not self.in_body or self.skip_depth > 0 or tag in IGNORE_WRAPPER_TAGS:
+            return
+        if tag == "p" and self.open_tags and self.open_tags[-1] in ("td", "th"):
             return
         if tag in ALLOWED_TAGS and tag not in VOID_TAGS:
             if tag in self.open_tags:
                 while self.open_tags:
                     t = self.open_tags.pop()
                     self.out.append(f"</{t}>")
-                    if t == "table":
-                        self.out.append("</div>")
                     if t == tag:
                         break
 
     def handle_data(self, data):
         if self.in_body and self.skip_depth == 0:
-            self.out.append(html.escape(data))
+            cleaned = data.replace("\xa0", " ")
+            self.out.append(html.escape(cleaned))
 
     def get_clean_html(self) -> str:
         while self.open_tags:
             t = self.open_tags.pop()
             self.out.append(f"</{t}>")
-            if t == "table":
-                self.out.append("</div>")
         raw = "".join(self.out)
         raw = re.sub(r"<p>\s*</p>", "", raw)
         raw = re.sub(r"<h[1-4]>\s*</h[1-4]>", "", raw)
+        raw = re.sub(r"<hr\s*/?>", "", raw)
         return raw.strip()
 
 
-def enhance_editorial_layout(clean_html: str) -> tuple[str, str, str]:
-    """Split header (h1 + subtitle/intro) from sections and add editorial anchors & café image."""
-    # Extract title (h1), subtitle (first p after h1), and intro (optional second p before first h2)
-    hero_title = "Vienna &amp; Austria Daily Briefing"
-    hero_deck = ""
+def strip_tags(fragment: str) -> str:
+    return html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", fragment)).strip())
 
-    m_h1 = re.search(r"<h1[^>]*>(.*?)</h1>", clean_html, re.S)
-    if m_h1:
-        hero_title = re.sub(r"<[^>]+>", "", m_h1.group(1)).strip() or hero_title
-        rest = clean_html[m_h1.end():].lstrip()
+
+def split_lead_colon(item_html: str) -> tuple[str, str, str]:
+    """Split a list item like 'Title (Dec 18, 2026): Body...' into (meta, title, body)."""
+    m = re.match(r"^(.*?):\s+(.*)$", item_html.strip(), re.S)
+    if not m:
+        return "", "", item_html.strip()
+
+    head_html = m.group(1).strip()
+    body_html = m.group(2).strip()
+    head_plain = strip_tags(head_html)
+
+    # Guard against splitting on a clock time or overly long lead sentence
+    if len(head_plain) > 120 or re.match(r"^\d{1,2}$", head_plain):
+        return "", "", item_html.strip()
+
+    # If the heading already contains a link, keep it inline inside the title
+    meta = ""
+    m_date = re.search(
+        r"\s*\(((?:Mon|Tue|Wed|Thu|Fri|Sat|Sun|[A-Z][a-z]{2,8})[^)]{0,32})\)\s*$",
+        head_plain,
+    )
+    if m_date and "<a " not in head_html:
+        meta = m_date.group(1).strip()
+        head_plain = head_plain[: m_date.start()].strip()
+        title_html = html.escape(head_plain)
     else:
-        rest = clean_html
+        title_html = head_html
 
-    # Pull up to 2 leading <p> tags into the hero deck
-    deck_parts = []
-    for _ in range(2):
-        m_p = re.match(r"^<p>(.*?)</p>\s*", rest, re.S)
-        if m_p:
-            deck_parts.append(m_p.group(1).strip())
-            rest = rest[m_p.end():].lstrip()
+    return meta, title_html, body_html
+
+
+def bold_key_figures(text_html: str) -> str:
+    """Lightly emphasize euro amounts and standalone deadlines outside HTML tags/links."""
+    parts = re.split(r"(<a\b[^>]*>.*?</a>|<[^>]+>)", text_html, flags=re.S)
+    out = []
+    for p in parts:
+        if p.startswith("<"):
+            out.append(p)
         else:
-            break
-    hero_deck = " ".join(deck_parts)
-
-    # Remove redundant standalone <hr> dividers between sections
-    rest = re.sub(r"<hr\s*/?>", "", rest)
-
-    # Normalize the 3 main section headings (Google Doc sometimes exports them as h1 or h2)
-    def tag_section(match):
-        inner = match.group(2)
-        plain = re.sub(r"<[^>]+>", "", inner).strip()
-        if "Austria National" in plain:
-            return f'<h2 id="austria-national" class="sec-h">{plain}</h2>'
-        if "Vienna Local" in plain:
-            return f'<h2 id="vienna-local" class="sec-h">{plain}</h2>'
-        if "Expat Culture" in plain:
-            cafe_fig = (
-                '<figure class="section-figure">'
-                '<div class="img-wrap">'
-                '<img src="assets/vienna-cafe-social.jpg" '
-                'alt="Warm interior of a classic Viennese coffeehouse at dusk with marble tables, coffee cups, and small groups chatting over a board game">'
-                '</div>'
-                '<figcaption>Coffeehouse conversation tables, writing sessions, and low-key social meetups remain Vienna\'s easiest ways to meet fellow English speakers. Editorial illustration.</figcaption>'
-                '</figure>'
+            p = re.sub(
+                r"(~?€\s?\d+(?:[.,]\d{2})?(?:\s*(?:million|billion|less))?)",
+                r"<strong>\1</strong>",
+                p,
+                count=1,
             )
-            return f'<h2 id="expat-events" class="sec-h sec-h-accent">{plain}</h2>{cafe_fig}'
-        return match.group(0)
+            out.append(p)
+    return "".join(out)
 
-    rest = re.sub(r"<(h[12])>(.*?)</\1>", tag_section, rest, flags=re.S)
 
-    # Highlight standalone "Free" / "Free entry" / price cells nicely
-    rest = re.sub(
-        r"<td>\s*(Free(?:\s+entry|\s*/\s*[^<]+)?)\s*</td>",
-        r'<td class="price-free">\1</td>',
-        rest,
-        flags=re.I,
+def clean_table(table_html: str) -> str:
+    """Convert raw Google Docs table HTML into an open editorial table with <th> & price tags."""
+    rows = re.findall(r"<tr>(.*?)</tr>", table_html, flags=re.S)
+    if not rows:
+        return table_html
+
+    def extract_cells(row_inner: str) -> list[str]:
+        return [
+            c.strip()
+            for c in re.findall(r"<(?:td|th)>(.*?)</(?:td|th)>", row_inner, flags=re.S)
+        ]
+
+    header_cells = extract_cells(rows[0])
+    thead_html = (
+        "<thead><tr>"
+        + "".join(f"<th>{strip_tags(c)}</th>" for c in header_cells)
+        + "</tr></thead>"
     )
-    rest = re.sub(
-        r"<td>\s*(€\s*\d+(?:[.,]\d{2})?)\s*</td>",
-        r'<td class="price-budget">\1</td>',
-        rest,
+
+    body_rows = []
+    for r in rows[1:]:
+        cells = extract_cells(r)
+        if not cells:
+            continue
+        tds = []
+        for idx, c in enumerate(cells):
+            plain = strip_tags(c)
+            # First column: bold event link/title, break subtitle nicely on em-dash
+            if idx == 0 and " — " in c:
+                lead, sub = c.split(" — ", 1)
+                c_fmt = f"<strong>{lead.strip()}</strong><br>{sub.strip()}"
+                tds.append(f"<td>{c_fmt}</td>")
+            elif idx == 2 or re.match(r"^(Free|€)", plain, re.I):
+                if re.match(r"^Free\b", plain, re.I):
+                    tds.append(f'<td class="num price-free">{c}</td>')
+                elif re.match(r"^€\s?\d", plain):
+                    tds.append(f'<td class="num price-budget">{c}</td>')
+                else:
+                    tds.append(f'<td class="num">{c}</td>')
+            else:
+                tds.append(f"<td>{c}</td>")
+        body_rows.append("<tr>" + "".join(tds) + "</tr>")
+
+    return f'<div class="table-wrap"><table>{thead_html}<tbody>{"".join(body_rows)}</tbody></table></div>'
+
+
+def extract_sources(html_blob: str) -> list[tuple[str, str]]:
+    """Collect unique external URLs and readable link labels in document order."""
+    seen = set()
+    sources = []
+    for m in re.finditer(r'<a\s+href="([^"]+)"[^>]*>(.*?)</a>', html_blob, flags=re.S):
+        url = html.unescape(m.group(1)).strip()
+        label = strip_tags(m.group(2)).strip()
+        if not url.startswith("http") or url in seen:
+            continue
+        seen.add(url)
+        domain = urllib.parse.urlparse(url).netloc.replace("www.", "")
+        display = f"{label} ({domain})" if label and domain not in label.lower() else (label or url)
+        sources.append((url, display))
+    return sources
+
+
+def build_section_austria(title_plain: str, body_html: str) -> str:
+    """Render Austria National in the asymmetric 2-column split layout."""
+    items = re.findall(r"<li>(.*?)</li>", body_html, flags=re.S)
+    m_first_ul = re.search(r"<ul>.*?</ul>", body_html, flags=re.S)
+    extra_after = body_html[m_first_ul.end():].strip() if m_first_ul else ""
+
+    if not items:
+        return (
+            f'<section class="sec" id="austria-national">'
+            f'<div class="split">'
+            f'<div class="split-left"><h2>{html.escape(title_plain)}</h2></div>'
+            f'<div class="split-right">{body_html}</div>'
+            f'</div></section>'
+        )
+
+    blocks = []
+    lead_bits = []
+    for idx, item in enumerate(items):
+        meta, title_html, detail_html = split_lead_colon(item)
+        if title_html:
+            meta_el = f'<div class="meta-line">{html.escape(meta)}</div>' if meta else ""
+            if idx == 0:
+                lead_bits.append(strip_tags(title_html))
+            blocks.append(
+                f'<div class="story-block">{meta_el}'
+                f'<h3>{title_html}</h3>'
+                f'<p>{bold_key_figures(detail_html)}</p></div>'
+            )
+        else:
+            blocks.append(f'<div class="story-block"><p>{bold_key_figures(item)}</p></div>')
+
+    # Keep lead concise and factual based on the section's story headings
+    lead_p = ""
+    if lead_bits:
+        lead_p = f'<p class="measure">{html.escape(lead_bits[0])}.</p>'
+
+    return (
+        f'<section class="sec" id="austria-national">'
+        f'<div class="split">'
+        f'<div class="split-left"><h2>{html.escape(title_plain)}</h2>{lead_p}</div>'
+        f'<div class="split-right">{"".join(blocks)}{extra_after}</div>'
+        f'</div></section>'
     )
 
-    return hero_title, hero_deck, rest.strip()
+
+def build_section_vienna(title_plain: str, body_html: str) -> str:
+    """Render Vienna Local as an open 3-column grid plus an optional subtle transit note band."""
+    items = re.findall(r"<li>(.*?)</li>", body_html, flags=re.S)
+    m_first_ul = re.search(r"<ul>.*?</ul>", body_html, flags=re.S)
+    extra_after = body_html[m_first_ul.end():].strip() if m_first_ul else ""
+
+    if not items:
+        return (
+            f'<section class="sec" id="vienna-local">'
+            f'<h2>{html.escape(title_plain)}</h2>'
+            f'{body_html}</section>'
+        )
+
+    grid_items = []
+    band_html = ""
+    for item in items:
+        meta, title_html, detail_html = split_lead_colon(item)
+        title_plain_item = strip_tags(title_html)
+        if re.search(r"quick\s+(?:transit\s+)?note", title_plain_item, re.I):
+            band_html = (
+                f'<div class="band">'
+                f'<h3>{title_html}</h3>'
+                f'<p>{detail_html}</p></div>'
+            )
+        else:
+            grid_items.append((meta, title_html, detail_html, item))
+
+    cards = []
+    for idx, (meta, title_html, detail_html, raw_item) in enumerate(grid_items):
+        alt_cls = " alt" if idx % 2 == 1 else ""
+        if title_html:
+            meta_el = f'<div class="meta-line">{html.escape(meta)}</div>' if meta else ""
+            cards.append(
+                f'<div class="col-item{alt_cls}">{meta_el}'
+                f'<h3>{title_html}</h3>'
+                f'<p>{bold_key_figures(detail_html)}</p></div>'
+            )
+        else:
+            cards.append(f'<div class="col-item{alt_cls}"><p>{raw_item}</p></div>')
+
+    # Use 3-column grid cleanly even with 4 items (wraps to a balanced row)
+    grid_html = f'<div class="cols-3">{"".join(cards)}</div>' if cards else ""
+
+    return (
+        f'<section class="sec" id="vienna-local">'
+        f'<h2>{html.escape(title_plain)}</h2>'
+        f'{grid_html}{extra_after}</section>{band_html}'
+    )
+
+
+def build_section_events(title_plain: str, body_html: str) -> str:
+    """Render Expat Culture & Events with a clean open table and lookahead list."""
+    body_html = re.sub(
+        r"<table>.*?</table>",
+        lambda m: clean_table(m.group(0)),
+        body_html,
+        flags=re.S,
+    )
+    body_html = re.sub(r"<ul>", '<ul class="simple-list measure">', body_html)
+    body_html = re.sub(r"<h2>", '<h3 style="margin-top: 40px;">', body_html)
+    body_html = re.sub(r"</h2>", "</h3>", body_html)
+    return (
+        f'<section class="sec" id="expat-events">'
+        f'<h2>{html.escape(title_plain)}</h2>'
+        f'{body_html}</section>'
+    )
+
+
+def enhance_editorial_layout(clean_html: str) -> tuple[str, str, str, str]:
+    """Parse cleaned Google Doc HTML into hero metadata and editorial sections."""
+    section_names = ("Austria National", "Vienna Local", "Expat Culture", "Sources")
+    today_label = datetime.datetime.now(datetime.timezone.utc).strftime("%A, %B %d, %Y")
+    page_title = f"Vienna & Austria Daily Briefing — {today_label}"
+    hero_title = "Vienna &amp; Austria Daily Briefing"
+    hero_deck = (
+        f"Your expat-friendly briefing for {today_label}. "
+        "Separated into national news, Vienna municipal updates, and free or budget English-friendly things to do around town."
+    )
+
+    rest = clean_html
+
+    # Only consume the leading h1 as the hero headline if it is NOT one of the section headings
+    m_h1 = re.match(r"^\s*<h1[^>]*>(.*?)</h1>\s*", rest, flags=re.S)
+    if m_h1:
+        h1_plain = strip_tags(m_h1.group(1))
+        if not any(name in h1_plain for name in section_names):
+            hero_title = html.escape(h1_plain)
+            page_title = h1_plain
+            rest = rest[m_h1.end():].lstrip()
+            deck_parts = []
+            for _ in range(2):
+                m_p = re.match(r"^<p>(.*?)</p>\s*", rest, flags=re.S)
+                if m_p:
+                    deck_parts.append(m_p.group(1).strip())
+                    rest = rest[m_p.end():].lstrip()
+                else:
+                    break
+            if deck_parts:
+                hero_deck = " ".join(deck_parts)
+
+    # Split content by top-level section headings (Austria National / Vienna Local / Expat Culture / Sources)
+    heading_pat = re.compile(r"<(h[12])>(.*?)</\1>", flags=re.S)
+    matches = [
+        m for m in heading_pat.finditer(rest)
+        if any(name in strip_tags(m.group(2)) for name in section_names)
+    ]
+
+    if not matches:
+        return page_title, hero_title, hero_deck, rest
+
+    sections_out = []
+    has_sources = False
+    for idx, m in enumerate(matches):
+        sec_title = strip_tags(m.group(2))
+        start = m.end()
+        end = matches[idx + 1].start() if idx + 1 < len(matches) else len(rest)
+        sec_body = rest[start:end].strip()
+
+        if "Austria National" in sec_title:
+            sections_out.append(build_section_austria(f"[{sec_title}]" if not sec_title.startswith("[") else sec_title, sec_body))
+        elif "Vienna Local" in sec_title:
+            sections_out.append(build_section_vienna(f"[{sec_title}]" if not sec_title.startswith("[") else sec_title, sec_body))
+        elif "Expat Culture" in sec_title:
+            sections_out.append(build_section_events(f"[{sec_title}]" if not sec_title.startswith("[") else sec_title, sec_body))
+        elif "Sources" in sec_title:
+            has_sources = True
+            sec_body = re.sub(r"<ol>", '<ol class="sources-list">', sec_body)
+            sections_out.append(f'<section class="sec" id="sources"><h2>Sources</h2>{sec_body}</section>')
+
+    combined = "\n\n".join(sections_out)
+
+    # Auto-generate a clean numbered Sources section if the doc doesn't include one
+    if not has_sources:
+        sources = extract_sources(combined)
+        if sources:
+            li_items = "".join(
+                f'<li><a href="{html.escape(url, quote=True)}" target="_blank" rel="noopener noreferrer">{html.escape(label)}</a></li>'
+                for url, label in sources
+            )
+            combined += (
+                f'\n\n<section class="sec" id="sources">'
+                f'<h2>Sources</h2>'
+                f'<ol class="sources-list">{li_items}</ol>'
+                f'</section>'
+            )
+
+    return page_title, hero_title, hero_deck, combined
 
 
 PAGE_TEMPLATE = """<!DOCTYPE html>
@@ -185,6 +432,9 @@ PAGE_TEMPLATE = """<!DOCTYPE html>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{title_plain}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
   <style>
     :root {{
       --paper: #FFFFFF;
@@ -198,189 +448,342 @@ PAGE_TEMPLATE = """<!DOCTYPE html>
       --accent-2: #8A2C3D;
       --accent-2-text: #6E1F2E;
       --pad-x: clamp(24px, 9vw, 112px);
+      --radius: 0px;
     }}
-    *, *::before, *::after {{ box-sizing: border-box; }}
-    html {{ scroll-behavior: smooth; }}
+
+    *, *::before, *::after {{
+      box-sizing: border-box;
+    }}
+
+    html {{
+      scroll-behavior: smooth;
+    }}
+
     body {{
       margin: 0;
-      padding: 52px var(--pad-x) 84px;
+      padding: 56px var(--pad-x) 92px;
       background: var(--paper);
       color: var(--ink);
-      font-family: "Avenir Next", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
       font-size: 16px;
       line-height: 1.65;
       -webkit-font-smoothing: antialiased;
     }}
-    h1, h2.sec-h {{
-      font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+
+    /* Typography */
+    h1, h2, h3 {{
+      font-family: 'Fraunces', Georgia, serif;
       color: var(--ink);
       margin: 0;
       font-weight: 500;
       text-wrap: pretty;
     }}
+
     h1 {{
-      font-size: clamp(36px, 4.9vw, 60px);
-      line-height: 1.07;
+      font-size: clamp(36px, 4.8vw, 60px);
+      line-height: 1.08;
       letter-spacing: -0.025em;
-      max-width: 24ch;
+      max-width: 28ch;
     }}
-    h2.sec-h {{
+
+    h2 {{
       font-size: clamp(28px, 3.6vw, 40px);
       line-height: 1.16;
       letter-spacing: -0.015em;
-      margin: 72px 0 20px;
-      padding-top: 24px;
-      border-top: 2px solid var(--accent);
+      margin-bottom: 16px;
     }}
-    h2.sec-h-accent {{
-      border-top-color: var(--accent-2);
-    }}
-    h2:not(.sec-h), h3 {{
-      font-family: "Avenir Next", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+    h3 {{
       font-size: 20px;
-      line-height: 1.3;
+      line-height: 1.28;
+      letter-spacing: -0.01em;
+      margin-bottom: 8px;
       font-weight: 600;
-      color: var(--ink);
-      margin: 36px 0 12px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
     }}
+
     p {{
       margin: 0 0 16px;
       color: var(--ink2);
-      max-width: 72ch;
     }}
+
+    .measure {{
+      max-width: 68ch;
+    }}
+
     a {{
       color: var(--accent-text);
       text-decoration: underline;
       text-underline-offset: 3px;
       text-decoration-thickness: 1px;
     }}
-    a:hover {{ text-decoration-thickness: 2px; }}
 
-    /* Hero */
+    a:hover {{
+      text-decoration-thickness: 2px;
+    }}
+
+    /* Header & Hero */
     .hero {{
-      padding-bottom: 44px;
+      padding-bottom: 40px;
       border-bottom: 2px solid var(--ink);
     }}
+
     .deck {{
-      margin-top: 18px;
+      margin-top: 20px;
       font-size: 18px;
       line-height: 1.55;
       color: var(--ink2);
-      max-width: 66ch;
+      max-width: 64ch;
     }}
-    .deck em {{
-      font-family: "Iowan Old Style", Georgia, serif;
-      font-style: italic;
-      color: var(--mute);
-      display: block;
-      margin-bottom: 8px;
-    }}
+
     .quick-nav {{
       display: flex;
       flex-wrap: wrap;
       gap: 12px 28px;
-      margin-top: 26px;
-      padding-top: 16px;
+      margin-top: 28px;
+      padding-top: 18px;
       border-top: 1px solid var(--hair);
       font-size: 14px;
       font-weight: 600;
     }}
+
     .quick-nav a {{
       text-decoration: none;
       color: var(--ink);
       border-bottom: 2px solid transparent;
       padding-bottom: 2px;
     }}
+
     .quick-nav a:hover {{
       border-bottom-color: var(--accent);
       color: var(--accent-text);
     }}
-    .hero-figure, .section-figure {{
-      margin: 32px 0 28px;
+
+    /* Sections */
+    .sec {{
+      margin-top: 72px;
+      padding-top: 28px;
+      border-top: 1px solid var(--hair);
     }}
-    .img-wrap {{
-      width: 100%;
-      overflow: hidden;
-      border-radius: 0px;
+
+    .sec:first-of-type {{
+      margin-top: 56px;
+      border-top: none;
+      padding-top: 0;
     }}
-    .hero-figure img, .section-figure img {{
-      display: block;
-      width: 100%;
-      height: auto;
-      border-radius: 0px;
+
+    .sec-lead {{
+      font-size: 17px;
+      line-height: 1.6;
+      color: var(--ink);
+      max-width: 66ch;
+      margin-bottom: 32px;
     }}
-    figcaption {{
-      margin-top: 10px;
+
+    /* Asymmetric Split (Heading / text left, story blocks right) */
+    .split {{
+      display: grid;
+      grid-template-columns: repeat(12, 1fr);
+      gap: 24px 32px;
+      align-items: start;
+    }}
+
+    .split-left {{
+      grid-column: 1 / 6;
+    }}
+
+    .split-right {{
+      grid-column: 6 / 13;
+    }}
+
+    .story-block {{
+      padding: 20px 0;
+      border-top: 1px solid var(--hair);
+    }}
+
+    .story-block:first-child {{
+      padding-top: 0;
+      border-top: none;
+    }}
+
+    .meta-line {{
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      color: var(--mute);
+      margin-bottom: 6px;
+    }}
+
+    /* Open 3-Column Strip */
+    .cols-3 {{
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 28px;
+      margin-top: 24px;
+    }}
+
+    .col-item {{
+      padding-top: 16px;
+      border-top: 2px solid var(--accent);
+    }}
+
+    .col-item.alt {{
+      border-top-color: var(--accent-2);
+    }}
+
+    /* Callout Quote */
+    .pull-quote {{
+      margin: 44px 0;
+      padding: 24px 0 24px 28px;
+      border-left: 3px solid var(--accent);
+      max-width: 58ch;
+    }}
+
+    .pull-quote p {{
+      font-family: 'Instrument Serif', Georgia, serif;
+      font-style: italic;
+      font-weight: 400;
+      font-size: clamp(26px, 3vw, 34px);
+      line-height: 1.24;
+      color: var(--ink);
+      margin: 0 0 8px;
+    }}
+
+    .pull-quote cite {{
+      font-style: normal;
       font-size: 13px;
-      line-height: 1.45;
       color: var(--mute);
     }}
 
-    /* Content Lists */
-    main ul, main ol {{
-      margin: 0 0 24px;
-      padding: 0;
-      list-style: none;
-    }}
-    main ul li {{
-      position: relative;
-      padding: 16px 0 16px 22px;
+    /* Metric Strip */
+    .metric-strip {{
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+      margin: 32px 0;
+      padding: 24px 0;
+      border-top: 1px solid var(--hair);
       border-bottom: 1px solid var(--hair);
-      color: var(--ink2);
-      max-width: 78ch;
-    }}
-    main ul li::before {{
-      content: "";
-      position: absolute;
-      left: 0;
-      top: 26px;
-      width: 8px;
-      height: 2px;
-      background: var(--accent);
-    }}
-    main ul li strong:first-child {{
-      color: var(--ink);
     }}
 
-    /* Open Table */
+    .metric-num {{
+      font-family: 'Fraunces', Georgia, serif;
+      font-size: clamp(32px, 3.8vw, 44px);
+      font-weight: 500;
+      line-height: 1.05;
+      color: var(--accent-text);
+      white-space: nowrap;
+    }}
+
+    .metric-label {{
+      margin-top: 6px;
+      font-size: 14px;
+      color: var(--ink2);
+      line-height: 1.4;
+    }}
+
+    /* Open Table (no zebra stripes, no cards) */
     .table-wrap {{
       overflow-x: auto;
-      margin: 28px 0 32px;
+      margin-top: 24px;
     }}
+
     table {{
       width: 100%;
       border-collapse: collapse;
       font-size: 15px;
-      line-height: 1.48;
+      line-height: 1.45;
     }}
-    tr:first-child td, th {{
-      font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+    th {{
+      text-align: left;
+      font-family: 'JetBrains Mono', monospace;
       font-size: 12px;
       font-weight: 500;
       color: var(--mute);
-      background: transparent;
-      border-bottom: 2px solid var(--ink);
       padding: 12px 14px 10px 0;
+      border-bottom: 2px solid var(--ink);
+      vertical-align: bottom;
     }}
+
     td {{
       padding: 14px 14px 14px 0;
       border-bottom: 1px solid var(--hair);
       color: var(--ink2);
       vertical-align: top;
     }}
-    td.price-free {{
-      font-family: "SF Mono", ui-monospace, Menlo, monospace;
+
+    td strong {{
+      color: var(--ink);
+    }}
+
+    td.num {{
+      font-family: 'JetBrains Mono', monospace;
       font-size: 13px;
       white-space: nowrap;
+      color: var(--ink);
+    }}
+
+    .price-free {{
       color: var(--accent-text);
       font-weight: 600;
     }}
-    td.price-budget {{
-      font-family: "SF Mono", ui-monospace, Menlo, monospace;
-      font-size: 13px;
-      white-space: nowrap;
+
+    .price-budget {{
       color: var(--accent-2-text);
       font-weight: 600;
+    }}
+
+    /* Lookahead list */
+    .simple-list {{
+      margin: 16px 0 0;
+      padding: 0;
+      list-style: none;
+    }}
+
+    .simple-list li {{
+      position: relative;
+      padding: 12px 0 12px 20px;
+      border-bottom: 1px solid var(--hair);
+      color: var(--ink2);
+    }}
+
+    .simple-list li::before {{
+      content: "—";
+      position: absolute;
+      left: 0;
+      color: var(--accent-text);
+      font-weight: 700;
+    }}
+
+    /* Sources */
+    .sources-list {{
+      margin: 16px 0 0;
+      padding-left: 20px;
+      font-size: 14px;
+      line-height: 1.6;
+      color: var(--mute);
+    }}
+
+    .sources-list li {{
+      margin-bottom: 8px;
+    }}
+
+    /* Full-bleed subtle note band */
+    .band {{
+      margin: 56px calc(-1 * var(--pad-x)) 0;
+      padding: 36px var(--pad-x);
+      background: var(--paper-tint);
+      border-top: 1px solid var(--hair);
+      border-bottom: 1px solid var(--hair);
+    }}
+
+    .band h3 {{
+      margin-bottom: 8px;
+    }}
+
+    .band p {{
+      margin: 0;
+      max-width: 72ch;
     }}
 
     footer {{
@@ -394,21 +797,40 @@ PAGE_TEMPLATE = """<!DOCTYPE html>
       justify-content: space-between;
       gap: 8px;
     }}
-    @media (max-width: 680px) {{
-      body {{ padding: 32px 20px 64px; font-size: 15.5px; }}
-      h2.sec-h {{ margin-top: 52px; }}
-      table {{ font-size: 14px; }}
+
+    @media screen and (max-width: 820px) {{
+      body {{
+        padding: 32px 20px 64px;
+        font-size: 15.5px;
+      }}
+      .split {{
+        grid-template-columns: 1fr;
+      }}
+      .split-left, .split-right {{
+        grid-column: 1 / -1;
+      }}
+      .cols-3, .metric-strip {{
+        grid-template-columns: 1fr;
+        gap: 20px;
+      }}
+      table {{
+        font-size: 14px;
+      }}
     }}
+
     @media print {{
-      @page {{ size: A4; margin: 12mm 8mm; }}
+      @page {{ size: A4; margin: 12mm 8mm; background: var(--paper, #fff); }}
       :root {{ --pad-x: 4mm; }}
-      body {{ padding: 0 var(--pad-x); }}
-      h2.sec-h {{ margin-top: 28px; break-after: avoid; }}
-      tr, li, figure {{ break-inside: avoid; }}
+      body {{ margin: 0 !important; padding: 0 var(--pad-x) !important; }}
+      section, .sec {{ margin-top: 32px !important; }}
+      .cols-3, .metric-strip, .split {{ break-inside: avoid; }}
+      tr, li, blockquote {{ break-inside: avoid; }}
+      h1, h2, h3 {{ break-after: avoid; }}
     }}
   </style>
 </head>
 <body>
+
   <header class="hero">
     <h1>{hero_title}</h1>
     <p class="deck">{hero_deck}</p>
@@ -416,13 +838,8 @@ PAGE_TEMPLATE = """<!DOCTYPE html>
       <a href="#austria-national">[🇦🇹 Austria National]</a>
       <a href="#vienna-local">[🏛️ Vienna Local]</a>
       <a href="#expat-events">[🎭 Expat Culture &amp; Events]</a>
+      <a href="#sources">Sources</a>
     </nav>
-    <figure class="hero-figure">
-      <div class="img-wrap">
-        <img src="assets/vienna-tram-hero.jpg" alt="A classic red and white Vienna tram gliding past glowing Advent lights along the Ringstraße at blue-hour winter twilight">
-      </div>
-      <figcaption>Blue-hour twilight along Vienna's Ringstraße. Editorial illustration.</figcaption>
-    </figure>
   </header>
 
   <main>
@@ -433,6 +850,7 @@ PAGE_TEMPLATE = """<!DOCTYPE html>
     <span>Refreshed daily around 2:00–3:00 AM Vienna time</span>
     <span>Last built: {timestamp}</span>
   </footer>
+
 </body>
 </html>
 """
@@ -469,10 +887,10 @@ def main():
         print("ERROR: Extracted content was unexpectedly short; aborting overwrite.", file=sys.stderr)
         sys.exit(1)
 
-    hero_title, hero_deck, content = enhance_editorial_layout(clean)
+    page_title, hero_title, hero_deck, content = enhance_editorial_layout(clean)
     timestamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     page = PAGE_TEMPLATE.format(
-        title_plain=hero_title,
+        title_plain=html.escape(page_title),
         hero_title=hero_title,
         hero_deck=hero_deck,
         content=content,
