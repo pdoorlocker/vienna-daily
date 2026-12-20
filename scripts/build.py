@@ -14,6 +14,11 @@ DOC_URL = os.environ.get("DOC_URL", "").strip()
 OUTPUT_PATH = os.environ.get("OUTPUT_PATH", "index.html")
 ARCHIVE_DIR = os.environ.get("ARCHIVE_DIR", "archive").strip()
 SIGNUP_ACTION = os.environ.get("SIGNUP_ACTION", "").strip()
+SITE_URL = os.environ.get("SITE_URL", "https://pdoorlocker.github.io/vienna-daily/").strip().rstrip("/")
+SITE_DESCRIPTION = (
+    "A free 2-minute daily briefing for expats and English speakers in Vienna "
+    "— national policy, transit updates, and budget-friendly local events."
+)
 
 
 def unwrap_google_redirect(href: str) -> str:
@@ -452,6 +457,18 @@ PAGE_TEMPLATE = """<!DOCTYPE html>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>{title_plain}</title>
+  <meta name="description" content="{site_description}">
+  <link rel="icon" type="image/svg+xml" href="{asset_prefix}assets/favicon.svg">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="{title_plain}">
+  <meta property="og:description" content="{site_description}">
+  <meta property="og:image" content="{og_image_url}">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="{title_plain}">
+  <meta name="twitter:description" content="{site_description}">
+  <meta name="twitter:image" content="{og_image_url}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -1072,8 +1089,12 @@ def write_archive_index(archive_dir: str) -> None:
     )
     signup_html = build_signup_html("./")
     timestamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    og_image_url = html.escape(f"{SITE_URL}/assets/thumbnail.png", quote=True)
     page = PAGE_TEMPLATE.format(
         title_plain="Archive — Vienna &amp; Austria Daily Briefing",
+        site_description=html.escape(SITE_DESCRIPTION, quote=True),
+        asset_prefix="../",
+        og_image_url=og_image_url,
         hero_title="Briefing Archive",
         hero_deck="Past daily editions of the Vienna &amp; Austria Daily Briefing, saved permanently for reference and search.",
         nav_html=nav_html,
@@ -1121,8 +1142,14 @@ def main():
     timestamp = now_utc.strftime("%Y-%m-%d %H:%M UTC")
     date_slug = now_utc.strftime("%Y-%m-%d")
 
+    og_image_url = html.escape(f"{SITE_URL}/assets/thumbnail.png", quote=True)
+    site_desc_esc = html.escape(SITE_DESCRIPTION, quote=True)
+
     page = PAGE_TEMPLATE.format(
         title_plain=html.escape(page_title),
+        site_description=site_desc_esc,
+        asset_prefix="",
+        og_image_url=og_image_url,
         hero_title=hero_title,
         hero_deck=hero_deck,
         nav_html=build_nav_html(is_archive_page=False),
@@ -1138,6 +1165,9 @@ def main():
         os.makedirs(ARCHIVE_DIR, exist_ok=True)
         archive_page = PAGE_TEMPLATE.format(
             title_plain=html.escape(page_title),
+            site_description=site_desc_esc,
+            asset_prefix="../",
+            og_image_url=og_image_url,
             hero_title=hero_title,
             hero_deck=hero_deck,
             nav_html=build_nav_html(is_archive_page=True),
