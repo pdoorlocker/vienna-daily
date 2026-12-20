@@ -30,9 +30,10 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Rebuild index.html from published Google Doc
+      - name: Rebuild index.html and archive from published Google Doc
         env:
           DOC_URL: ${{ vars.DOC_URL }}
+          SIGNUP_ACTION: ${{ vars.SIGNUP_ACTION }}
         run: |
           if [ -n "$DOC_URL" ]; then
             python3 scripts/build.py
@@ -40,17 +41,18 @@ jobs:
             echo "DOC_URL repository variable not set yet — keeping existing index.html"
           fi
 
-      - name: Commit updated index.html if changed
+      - name: Commit updated briefing and archive if changed
         run: |
-          if git diff --quiet index.html; then
-            echo "No changes to index.html"
+          if [ -z "$(git status --porcelain index.html archive)" ]; then
+            echo "No changes to index.html or archive/"
           else
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git add index.html
+            git add index.html archive
             git commit -m "Update daily briefing ($(date -u +%Y-%m-%d))"
             git push
           fi
+
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

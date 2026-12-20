@@ -12,6 +12,8 @@ from html.parser import HTMLParser
 
 DOC_URL = os.environ.get("DOC_URL", "").strip()
 OUTPUT_PATH = os.environ.get("OUTPUT_PATH", "index.html")
+ARCHIVE_DIR = os.environ.get("ARCHIVE_DIR", "archive").strip()
+SIGNUP_ACTION = os.environ.get("SIGNUP_ACTION", "").strip()
 
 
 def unwrap_google_redirect(href: str) -> str:
@@ -93,6 +95,8 @@ class CleanDocParser(HTMLParser):
         if not self.in_body or self.skip_depth > 0 or tag in IGNORE_WRAPPER_TAGS:
             return
         if tag == "p" and self.open_tags and self.open_tags[-1] in ("td", "th"):
+            if self.out and self.out[-1] != "<br>":
+                self.out.append("<br>")
             return
         if tag in ALLOWED_TAGS and tag not in VOID_TAGS:
             if tag in self.open_tags:
@@ -196,12 +200,28 @@ def clean_table(table_html: str) -> str:
             continue
         tds = []
         for idx, c in enumerate(cells):
+            c = re.sub(r"^(?:<br\s*/?>)+|(?:<br\s*/?>)+$", "", c.strip())
             plain = strip_tags(c)
             # First column: bold event link/title, break subtitle nicely on em-dash
             if idx == 0 and " — " in c:
                 lead, sub = c.split(" — ", 1)
                 c_fmt = f"<strong>{lead.strip()}</strong><br>{sub.strip()}"
                 tds.append(f"<td>{c_fmt}</td>")
+            elif idx == 1:
+                if "<br>" in c:
+                    dt_part, where_part = c.split("<br>", 1)
+                    tds.append(f"<td><strong>{dt_part.strip()}</strong><br>{where_part.strip()}</td>")
+                else:
+                    # Fallback if date/time and venue ran together without a break
+                    m_dt = re.match(
+                        r"^((?:Mon|Tue|Wed|Thu|Fri|Sat|Sun)[^<]*?\d{1,2}:\d{2}(?:\s*[–-]\s*\d{1,2}:\d{2})?)\s*(.+)$",
+                        c,
+                        flags=re.S,
+                    )
+                    if m_dt:
+                        tds.append(f"<td><strong>{m_dt.group(1).strip()}</strong><br>{m_dt.group(2).strip()}</td>")
+                    else:
+                        tds.append(f"<td>{c}</td>")
             elif idx == 2 or re.match(r"^(Free|€)", plain, re.I):
                 if re.match(r"^Free\b", plain, re.I):
                     tds.append(f'<td class="num price-free">{c}</td>')
@@ -798,6 +818,123 @@ PAGE_TEMPLATE = """<!DOCTYPE html>
       gap: 8px;
     }}
 
+    /* Email signup bar */
+    .signup-bar {{
+      margin-top: 28px;
+      padding: 18px 22px;
+      background: var(--paper-tint);
+      border-top: 1px solid var(--hair);
+      border-bottom: 1px solid var(--hair);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 20px;
+    }}
+
+    .signup-copy {{
+      font-size: 14px;
+      color: var(--ink2);
+      margin: 0;
+    }}
+
+    .signup-copy strong {{
+      color: var(--ink);
+    }}
+
+    .signup-form {{
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }}
+
+    .signup-form input[type="email"] {{
+      font-family: inherit;
+      font-size: 14px;
+      padding: 8px 12px;
+      border: 1px solid var(--hair);
+      background: #FFFFFF;
+      color: var(--ink);
+      min-width: 220px;
+      border-radius: 0px;
+    }}
+
+    .signup-form button {{
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 8px 16px;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #FFFFFF;
+      cursor: pointer;
+      border-radius: 0px;
+    }}
+
+    .signup-btn {{
+      display: inline-block;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 600;
+      padding: 9px 18px;
+      border: 1px solid var(--accent);
+      background: var(--accent);
+      color: #FFFFFF;
+      text-decoration: none;
+      border-radius: 0px;
+      white-space: nowrap;
+    }}
+
+    .signup-btn:hover {{
+      background: var(--accent-text);
+      border-color: var(--accent-text);
+      color: #FFFFFF;
+      text-decoration: none;
+    }}
+
+    .signup-form button:hover {{
+      background: var(--accent-text);
+      border-color: var(--accent-text);
+    }}
+
+    /* Archive list */
+    .archive-list {{
+      margin: 24px 0 0;
+      padding: 0;
+      list-style: none;
+    }}
+
+    .archive-list li {{
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 6px 20px;
+      padding: 16px 0;
+      border-bottom: 1px solid var(--hair);
+    }}
+
+    .archive-date {{
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13px;
+      color: var(--mute);
+      white-space: nowrap;
+    }}
+
+    .archive-link {{
+      font-family: 'Fraunces', Georgia, serif;
+      font-size: 20px;
+      font-weight: 500;
+      text-decoration: none;
+      color: var(--ink);
+    }}
+
+    .archive-link:hover {{
+      color: var(--accent-text);
+      text-decoration: underline;
+    }}
+
     @media screen and (max-width: 820px) {{
       body {{
         padding: 32px 20px 64px;
@@ -835,12 +972,10 @@ PAGE_TEMPLATE = """<!DOCTYPE html>
     <h1>{hero_title}</h1>
     <p class="deck">{hero_deck}</p>
     <nav class="quick-nav" aria-label="Briefing sections">
-      <a href="#austria-national">[🇦🇹 Austria National]</a>
-      <a href="#vienna-local">[🏛️ Vienna Local]</a>
-      <a href="#expat-events">[🎭 Expat Culture &amp; Events]</a>
-      <a href="#sources">Sources</a>
+{nav_html}
     </nav>
   </header>
+{signup_html}
 
   <main>
 {content}
@@ -855,6 +990,100 @@ PAGE_TEMPLATE = """<!DOCTYPE html>
 </html>
 """
 
+
+
+def build_signup_html(archive_href: str) -> str:
+    """Render beehiiv subscribe button or POST email form when SIGNUP_ACTION is configured."""
+    if SIGNUP_ACTION:
+        action_esc = html.escape(SIGNUP_ACTION, quote=True)
+        if "beehiiv.com" in SIGNUP_ACTION:
+            return (
+                '  <aside class="signup-bar" aria-label="Daily email signup">'
+                '<p class="signup-copy"><strong>Get this in your inbox</strong> each morning — free, short, expat-friendly Vienna briefing.</p>'
+                f'<a class="signup-btn" href="{action_esc}" target="_blank" rel="noopener noreferrer">Subscribe free →</a>'
+                '</aside>'
+            )
+        return (
+            '  <aside class="signup-bar" aria-label="Daily email signup">'
+            '<p class="signup-copy"><strong>Get this in your inbox</strong> each morning — free, short, expat-friendly Vienna briefing.</p>'
+            f'<form class="signup-form" action="{action_esc}" method="post" target="_blank">'
+            '<input type="email" name="email" placeholder="you@example.com" aria-label="Email address" required>'
+            '<button type="submit">Subscribe</button>'
+            '</form>'
+            '</aside>'
+        )
+    return (
+        '  <aside class="signup-bar" aria-label="Briefing updates">'
+        '<p class="signup-copy"><strong>Daily email delivery is coming soon.</strong> '
+        f'Until then, bookmark this page or browse past editions in the <a href="{html.escape(archive_href, quote=True)}">Archive</a>.</p>'
+        '</aside>'
+    )
+
+def build_nav_html(is_archive_page: bool = False) -> str:
+    if is_archive_page:
+        return (
+            '      <a href="../">← Today\'s Briefing</a>\n'
+            '      <a href="#austria-national">[🇦🇹 Austria National]</a>\n'
+            '      <a href="#vienna-local">[🏛️ Vienna Local]</a>\n'
+            '      <a href="#expat-events">[🎭 Expat Culture &amp; Events]</a>\n'
+            '      <a href="#sources">Sources</a>\n'
+            '      <a href="./">Archive</a>'
+        )
+    return (
+        '      <a href="#austria-national">[🇦🇹 Austria National]</a>\n'
+        '      <a href="#vienna-local">[🏛️ Vienna Local]</a>\n'
+        '      <a href="#expat-events">[🎭 Expat Culture &amp; Events]</a>\n'
+        '      <a href="#sources">Sources</a>\n'
+        '      <a href="archive/">Archive</a>'
+    )
+
+
+def write_archive_index(archive_dir: str) -> None:
+    """Scan dated YYYY-MM-DD.html files and write archive/index.html."""
+    if not os.path.isdir(archive_dir):
+        return
+    entries = []
+    for name in os.listdir(archive_dir):
+        m = re.match(r"^(\d{4}-\d{2}-\d{2})\.html$", name)
+        if not m:
+            continue
+        date_str = m.group(1)
+        path = os.path.join(archive_dir, name)
+        title = f"Vienna & Austria Daily Briefing — {date_str}"
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                head = f.read(4096)
+            mt = re.search(r"<title>(.*?)</title>", head, flags=re.S)
+            if mt:
+                title = html.unescape(mt.group(1)).strip()
+        except OSError:
+            pass
+        entries.append((date_str, name, title))
+
+    entries.sort(key=lambda e: e[0], reverse=True)
+    items_html = "".join(
+        f'<li><a class="archive-link" href="{html.escape(name, quote=True)}">{html.escape(title)}</a>'
+        f'<span class="archive-date">{html.escape(date_str)}</span></li>'
+        for date_str, name, title in entries
+    )
+    nav_html = (
+        '      <a href="../">← Today\'s Briefing</a>\n'
+        '      <a href="./">Archive</a>'
+    )
+    signup_html = build_signup_html("./")
+    timestamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    page = PAGE_TEMPLATE.format(
+        title_plain="Archive — Vienna &amp; Austria Daily Briefing",
+        hero_title="Briefing Archive",
+        hero_deck="Past daily editions of the Vienna &amp; Austria Daily Briefing, saved permanently for reference and search.",
+        nav_html=nav_html,
+        signup_html=signup_html,
+        content=f'<section class="sec" style="margin-top:40px;border-top:none;padding-top:0;"><ul class="archive-list">{items_html}</ul></section>',
+        timestamp=timestamp,
+    )
+    with open(os.path.join(archive_dir, "index.html"), "w", encoding="utf-8") as f:
+        f.write(page)
+    print(f"Wrote {os.path.join(archive_dir, 'index.html')} ({len(entries)} editions)")
 
 def fetch_doc_html(url: str) -> str:
     req = urllib.request.Request(
@@ -888,17 +1117,39 @@ def main():
         sys.exit(1)
 
     page_title, hero_title, hero_deck, content = enhance_editorial_layout(clean)
-    timestamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    now_utc = datetime.datetime.now(datetime.timezone.utc)
+    timestamp = now_utc.strftime("%Y-%m-%d %H:%M UTC")
+    date_slug = now_utc.strftime("%Y-%m-%d")
+
     page = PAGE_TEMPLATE.format(
         title_plain=html.escape(page_title),
         hero_title=hero_title,
         hero_deck=hero_deck,
+        nav_html=build_nav_html(is_archive_page=False),
+        signup_html=build_signup_html("archive/"),
         content=content,
         timestamp=timestamp,
     )
     with open(OUTPUT_PATH, "w", encoding="utf-8") as f:
         f.write(page)
     print(f"Wrote {OUTPUT_PATH} ({len(page)} bytes)")
+
+    if ARCHIVE_DIR:
+        os.makedirs(ARCHIVE_DIR, exist_ok=True)
+        archive_page = PAGE_TEMPLATE.format(
+            title_plain=html.escape(page_title),
+            hero_title=hero_title,
+            hero_deck=hero_deck,
+            nav_html=build_nav_html(is_archive_page=True),
+            signup_html=build_signup_html("./"),
+            content=content,
+            timestamp=timestamp,
+        )
+        archive_path = os.path.join(ARCHIVE_DIR, f"{date_slug}.html")
+        with open(archive_path, "w", encoding="utf-8") as f:
+            f.write(archive_page)
+        print(f"Wrote {archive_path} ({len(archive_page)} bytes)")
+        write_archive_index(ARCHIVE_DIR)
 
 
 if __name__ == "__main__":
