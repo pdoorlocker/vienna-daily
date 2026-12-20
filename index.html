@@ -3,64 +3,70 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Vienna &amp; Austria Daily Briefing</title>
+  <title>🇦🇹 Austria National</title>
   <style>
     :root {
       --paper: #FFFFFF;
-      --tint: #F4F6F8;
+      --paper-tint: #F4F6F8;
       --ink: #14191F;
       --ink2: #2C353F;
-      --mute: #52606D;
-      --hair: #D5DCE2;
+      --mute: #4A5662;
+      --hair: #D3DBE2;
       --accent: #1E5C4E;
       --accent-text: #14453A;
+      --accent-2: #8A2C3D;
+      --accent-2-text: #6E1F2E;
+      --pad-x: clamp(24px, 9vw, 112px);
     }
     *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
     body {
       margin: 0;
-      padding: clamp(28px, 6vw, 64px) clamp(20px, 6vw, 48px) 72px;
+      padding: 52px var(--pad-x) 84px;
       background: var(--paper);
-      color: var(--ink2);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--ink);
+      font-family: "Avenir Next", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       font-size: 16px;
       line-height: 1.65;
       -webkit-font-smoothing: antialiased;
     }
-    main {
-      max-width: 820px;
-      margin: 0 auto;
+    h1, h2.sec-h {
+      font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+      color: var(--ink);
+      margin: 0;
+      font-weight: 500;
+      text-wrap: pretty;
     }
     h1 {
-      font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
-      font-size: clamp(32px, 5vw, 50px);
-      line-height: 1.08;
-      letter-spacing: -0.02em;
-      color: var(--ink);
-      margin: 0 0 12px;
+      font-size: clamp(36px, 4.9vw, 60px);
+      line-height: 1.07;
+      letter-spacing: -0.025em;
+      max-width: 24ch;
+    }
+    h2.sec-h {
+      font-size: clamp(28px, 3.6vw, 40px);
+      line-height: 1.16;
+      letter-spacing: -0.015em;
+      margin: 72px 0 20px;
+      padding-top: 24px;
+      border-top: 2px solid var(--accent);
+    }
+    h2.sec-h-accent {
+      border-top-color: var(--accent-2);
+    }
+    h2:not(.sec-h), h3 {
+      font-family: "Avenir Next", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 20px;
+      line-height: 1.3;
       font-weight: 600;
-    }
-    h2 {
-      font-family: "Iowan Old Style", "Palatino Linotype", Georgia, serif;
-      font-size: clamp(24px, 3.2vw, 32px);
-      line-height: 1.2;
       color: var(--ink);
-      margin: 48px 0 16px;
-      padding-top: 20px;
-      border-top: 2px solid var(--ink);
-      font-weight: 600;
+      margin: 36px 0 12px;
     }
-    h3 {
-      font-size: 19px;
-      color: var(--ink);
-      margin: 32px 0 12px;
-      font-weight: 600;
+    p {
+      margin: 0 0 16px;
+      color: var(--ink2);
+      max-width: 72ch;
     }
-    p { margin: 0 0 16px; }
-    ul, ol {
-      margin: 0 0 20px;
-      padding-left: 22px;
-    }
-    li { margin-bottom: 12px; }
     a {
       color: var(--accent-text);
       text-decoration: underline;
@@ -68,36 +74,137 @@
       text-decoration-thickness: 1px;
     }
     a:hover { text-decoration-thickness: 2px; }
-    hr {
-      border: 0;
-      border-top: 1px solid var(--hair);
-      margin: 32px 0;
+
+    /* Hero */
+    .hero {
+      padding-bottom: 44px;
+      border-bottom: 2px solid var(--ink);
     }
+    .deck {
+      margin-top: 18px;
+      font-size: 18px;
+      line-height: 1.55;
+      color: var(--ink2);
+      max-width: 66ch;
+    }
+    .deck em {
+      font-family: "Iowan Old Style", Georgia, serif;
+      font-style: italic;
+      color: var(--mute);
+      display: block;
+      margin-bottom: 8px;
+    }
+    .quick-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px 28px;
+      margin-top: 26px;
+      padding-top: 16px;
+      border-top: 1px solid var(--hair);
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .quick-nav a {
+      text-decoration: none;
+      color: var(--ink);
+      border-bottom: 2px solid transparent;
+      padding-bottom: 2px;
+    }
+    .quick-nav a:hover {
+      border-bottom-color: var(--accent);
+      color: var(--accent-text);
+    }
+    .hero-figure, .section-figure {
+      margin: 32px 0 28px;
+    }
+    .img-wrap {
+      width: 100%;
+      overflow: hidden;
+      border-radius: 0px;
+    }
+    .hero-figure img, .section-figure img {
+      display: block;
+      width: 100%;
+      height: auto;
+      border-radius: 0px;
+    }
+    figcaption {
+      margin-top: 10px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--mute);
+    }
+
+    /* Content Lists */
+    main ul, main ol {
+      margin: 0 0 24px;
+      padding: 0;
+      list-style: none;
+    }
+    main ul li {
+      position: relative;
+      padding: 16px 0 16px 22px;
+      border-bottom: 1px solid var(--hair);
+      color: var(--ink2);
+      max-width: 78ch;
+    }
+    main ul li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 26px;
+      width: 8px;
+      height: 2px;
+      background: var(--accent);
+    }
+    main ul li strong:first-child {
+      color: var(--ink);
+    }
+
+    /* Open Table */
     .table-wrap {
       overflow-x: auto;
-      margin: 20px 0 28px;
+      margin: 28px 0 32px;
     }
     table {
       width: 100%;
       border-collapse: collapse;
-      font-size: 14.5px;
+      font-size: 15px;
       line-height: 1.48;
     }
     tr:first-child td, th {
-      font-weight: 600;
-      color: var(--ink);
-      background: var(--tint);
+      font-family: "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--mute);
+      background: transparent;
       border-bottom: 2px solid var(--ink);
+      padding: 12px 14px 10px 0;
     }
-    td, th {
-      padding: 12px 12px 12px 10px;
+    td {
+      padding: 14px 14px 14px 0;
       border-bottom: 1px solid var(--hair);
+      color: var(--ink2);
       vertical-align: top;
-      text-align: left;
     }
+    td.price-free {
+      font-family: "SF Mono", ui-monospace, Menlo, monospace;
+      font-size: 13px;
+      white-space: nowrap;
+      color: var(--accent-text);
+      font-weight: 600;
+    }
+    td.price-budget {
+      font-family: "SF Mono", ui-monospace, Menlo, monospace;
+      font-size: 13px;
+      white-space: nowrap;
+      color: var(--accent-2-text);
+      font-weight: 600;
+    }
+
     footer {
-      margin-top: 56px;
-      padding-top: 16px;
+      margin-top: 72px;
+      padding-top: 18px;
       border-top: 1px solid var(--hair);
       font-size: 13px;
       color: var(--mute);
@@ -106,19 +213,44 @@
       justify-content: space-between;
       gap: 8px;
     }
-    @media (max-width: 600px) {
-      body { font-size: 15.5px; }
-      table { font-size: 13.5px; }
+    @media (max-width: 680px) {
+      body { padding: 32px 20px 64px; font-size: 15.5px; }
+      h2.sec-h { margin-top: 52px; }
+      table { font-size: 14px; }
+    }
+    @media print {
+      @page { size: A4; margin: 12mm 8mm; }
+      :root { --pad-x: 4mm; }
+      body { padding: 0 var(--pad-x); }
+      h2.sec-h { margin-top: 28px; break-after: avoid; }
+      tr, li, figure { break-inside: avoid; }
     }
   </style>
 </head>
 <body>
+  <header class="hero">
+    <h1>🇦🇹 Austria National</h1>
+    <p class="deck"></p>
+    <nav class="quick-nav" aria-label="Briefing sections">
+      <a href="#austria-national">[🇦🇹 Austria National]</a>
+      <a href="#vienna-local">[🏛️ Vienna Local]</a>
+      <a href="#expat-events">[🎭 Expat Culture &amp; Events]</a>
+    </nav>
+    <figure class="hero-figure">
+      <div class="img-wrap">
+        <img src="assets/vienna-tram-hero.jpg" alt="A classic red and white Vienna tram gliding past glowing Advent lights along the Ringstraße at blue-hour winter twilight">
+      </div>
+      <figcaption>Blue-hour twilight along Vienna's Ringstraße. Editorial illustration.</figcaption>
+    </figure>
+  </header>
+
   <main>
-Published using Google Docs<a href="https://docs.google.com/document/d/e/2PACX-1vQ-o9VkUL87tXUFQc6g2bM1PLUxYgf8YU8TQIltstc1fP5PuoQ1rClCVWbuuq0IoG4GMapeIP19TAXL/abuse" target="_blank" rel="noopener noreferrer">Report abuse</a><a href="https://support.google.com/docs/answer/183965" target="_blank" rel="noopener noreferrer">Learn more</a>Vienna Daily BriefingUpdated automatically every 5 minutes<p>Vienna &amp; Austria Daily Briefing</p><p>Updated Sunday, December 20, 2026 (covering Dec 19–20, 2026) · Refreshed daily around 8:00 AM Vienna time</p><p>Your calm, expat-friendly briefing divided into national updates, Vienna municipal news, and free or budget English-friendly events around town.</p><h1>🇦🇹 Austria National</h1><ul><li>Federal Council gives final green light to ÖBB structural reform (Dec 18, 2026): Following the National Council&#x27;s vote on December 10, Austria&#x27;s Federal Council approved the amendment to the Federal Railways Act on December 17 (<a href="https://www.bmimi.gv.at/en/service/press/releases/2026/1218-oebb.html" target="_blank" rel="noopener noreferrer">BMIMI Press Release</a>). It is the largest reorganization of Austrian Federal Railways since 2003: Passenger Transport and Rail Cargo Austria convert into GmbH companies reporting directly to ÖBB Holding, while ÖBB-Infrastruktur remains an independent AG. Expected savings are around €80 million per year, paired with the PR 26 production reform launching July 1, 2027 (<a href="https://www.bmimi.gv.at/en/service/press/releases/2026/1022-oebb.html" target="_blank" rel="noopener noreferrer">BMIMI October Release</a>).</li><li>Climate Ticket price cap saves riders ~€22: Alongside the rail reform, the government capped the upcoming Austrian Climate Ticket adjustment so passengers pay roughly €22 less per ticket than originally projected under inflation indexing (<a href="https://www.bmimi.gv.at/en/service/press/releases/2026/1022-oebb.html" target="_blank" rel="noopener noreferrer">BMIMI</a>).</li><li>Digital-only 2027 motorway vignette — lock in 2026 pricing by Dec 31: Since December 1, 2026, only digital vignettes are sold for the 2027 vignette year (<a href="https://www.checkeverything.at/en/blog/vignette-driving-costs-austria-2026" target="_blank" rel="noopener noreferrer">CheckEverything.at</a>). Buying the 2027 annual passenger-car vignette by December 31, 2026 keeps the €106.80 rate before it rises to €108.90 on January 1, 2027 (2-month: €32.00 → €32.60; 10-day: €12.80 → €13.00–€13.10; 1-day: €9.60 → €9.80, per <a href="https://www.vintrica.com/en/blog/vignette-austria-prices/" target="_blank" rel="noopener noreferrer">vintrica</a> and <a href="https://croatiaatlas.com/stories/austria-vignette-2027-price-buy-by-31-december-croatia-drive" target="_blank" rel="noopener noreferrer">CroatiaAtlas</a>). Physical 2026 stickers stay valid through January 31, 2027. Note: online consumer purchases include an 18-day waiting period before validity starts, while in-person purchases take effect immediately (<a href="https://www.bike-magazin.de/en/tours/austria/from-1-december-digital-only-austria-s-toll-sticker-says-servus/" target="_blank" rel="noopener noreferrer">Bike Magazin</a>).</li></ul><h1>🏛️ Vienna Local</h1><ul><li>Wiener Linien unveils 2027 modernisation roadmap (Dec 18, 2026): Next year Wiener Linien will renew roughly 14.5 km of tram tracks and 80 switches (following 12.5 km renewed in 2026, plus the new 3.1 km Line 18 extension to Stadion) (<a href="https://www.wienerlinien.at/web/wl-en/modernisation-projects-2027" target="_blank" rel="noopener noreferrer">Wiener Linien</a>). Bundled projects aimed at avoiding repeat excavations include: Ring, Schwedenplatz &amp; Taborstraße (Jan–Nov, ~5 km of track plus U4 tunnel waterproofing at Julius-Raab-Platz); Lainzer Straße (Mar–end of 2027, ~2.7 km plus new green spaces and a two-way bike path); and Linzer Straße &amp; Schloßallee (Apr–mid-Sep).</li><li>2027 U-Bahn upgrades &amp; step-free access: Expect spring/summer U3 switch renewals near Erdberg and Johnstraße, U6 platform and signalling upgrades at Währinger Straße–Volksoper and Neue Donau, and two new step-free lifts at U3 Gasometer (<a href="https://www.wienerlinien.at/web/wl-en/modernisation-projects-2027" target="_blank" rel="noopener noreferrer">Wiener Linien</a>).</li><li>Final day: Wiener Linien Advent Market at Verkehrsmuseum Remise: Today (Sunday, Dec 20, 2:00–9:00 PM) is the closing afternoon at Fruethstraße 2, 1030 Vienna — enjoy punch inside a vintage E1 tram, a historic transit flea market (open until 8:00 PM), and free Wiener Linien Christmas postcard mailing (<a href="https://wienuncovered.com/en/advent-market-trams-remise-vienna/" target="_blank" rel="noopener noreferrer">Wien Uncovered</a>).</li><li>Recent historic reopening: Vienna&#x27;s Theatermuseum at Lobkowitz Palace reopened on December 2 after an 11-month renovation, featuring a Klimt showcase (<a href="https://heni.com/news/article/vienna-s-theatermuseum-to-reopen-with-klimt-showcase-after-11-month-revamp" target="_blank" rel="noopener noreferrer">HENI News</a>).</li><li>Quick transit note: Use U-Bahn, trams, and buses for normal city trips today; check the live ÖBB planner before regional or airport rail journeys due to ongoing inner-city S-Bahn trunk-line works between Wien Hauptbahnhof and Praterstern (<a href="https://totallyvienna.com/news/vienna-transport-fares-and-works-2026/index.html" target="_blank" rel="noopener noreferrer">Totally Vienna</a>).</li></ul><h1>🎭 Expat Culture &amp; Events</h1><div class="table-wrap"><table><thead><tr><td><p>Event &amp; Vibe</p></td><td><p>When &amp; Where</p></td><td><p>Approx. Price</p></td><td><p>Notes</p></td><tbody></tbody></tr><tr><td><p><a href="https://viennaeventradar.at/en/event/2026-12-01-pop-up-adventkalender-mdw" target="_blank" rel="noopener noreferrer">mdw Pop-up Advent Calendar</a> — Live loop music (&quot;Bring on the Loop with Jonas Kägi&quot;)</p></td><td><p>Sun, Dec 20 · 16:00Vorplatz U-Bahn Handelskai (1200)</p></td><td><p>Free</p></td><td><p>No ticket or registration. Mon Dec 21 edition is at Carla Nord (16:00, 1210).</p></td></tr><tr><td><p><a href="https://navadalastories.com/free-things-to-do-in-vienna-in-december-2026/" target="_blank" rel="noopener noreferrer">International Advent Singing</a> — Austrian &amp; international choirs indoors</p></td><td><p>Sun, Dec 20 · 15:30–19:00Rathaus Festsaal (Lichtenfelsgasse, 1010)</p></td><td><p>Free</p></td><td><p>Final day. Warm indoor option with open seating.</p></td></tr><tr><td><p><a href="https://navadalastories.com/free-things-to-do-in-vienna-in-december-2026/" target="_blank" rel="noopener noreferrer">Blumengärten Hirschstetten Lights</a> — Flower exhibition &amp; outdoor light trail</p></td><td><p>Sun, Dec 20 · 10:00–20:00Quadenstraße 15 (1220)</p></td><td><p>Free entry</p></td><td><p>Final day. Food and warm drinks cost extra.</p></td></tr><tr><td><p><a href="https://navadalastories.com/free-things-to-do-in-vienna-in-december-2026/" target="_blank" rel="noopener noreferrer">Rudolfsheim-Fünfhaus Christmas Village</a> — Relaxed neighborhood Advent market</p></td><td><p>Sun, Dec 20 · 15:00–20:00Kardinal-Rauscher-Platz (1150)</p></td><td><p>Free entry</p></td><td><p>Final day. Calmer alternative to Rathausplatz.</p></td></tr><tr><td><p><a href="https://www.meetup.com/find/at--vienna/" target="_blank" rel="noopener noreferrer">Sprachen Café</a> — Multilingual language exchange (DE/EN &amp; more)</p></td><td><p>Sun, Dec 20 · 14:00See Meetup RSVP</p></td><td><p>Free / café drink</p></td><td><p>Easygoing drop-in way to meet locals and English speakers.</p></td></tr><tr><td><p><a href="https://www.meetup.com/find/at--vienna/" target="_blank" rel="noopener noreferrer">Shut Up &amp; Write!® at Café Pierre</a> — Quiet writing &amp; friendly social chat</p></td><td><p>Sun, Dec 20 · 18:00Café Pierre (Meetup)</p></td><td><p>Free / café drink</p></td><td><p>Low-pressure meetup for remote workers and writers.</p></td></tr><tr><td><p><a href="https://www.meetup.com/find/at--vienna/" target="_blank" rel="noopener noreferrer">Sunday Screenings in the Living Room</a> — FilmStory curated movie &amp; chat</p></td><td><p>Sun, Dec 20 · 18:00Central Vienna (Meetup RSVP)</p></td><td><p>Free / RSVP</p></td><td><p>Relaxed weekly community film evening.</p></td></tr><tr><td><p><a href="https://www.wienmuseum.at/event/3277" target="_blank" rel="noopener noreferrer">Wien Museum: &quot;Vienna becomes a Metropolis&quot;</a> — 60-min English guided tour</p></td><td><p>Sun, Dec 20 · 14:45–15:45Karlsplatz 8 (1040)</p></td><td><p>€5.00</p></td><td><p>Permanent collection is free; English tour ticket required.</p></td></tr></thead></table></div><h2>Upcoming English-friendly lookahead (Mon–Tue)</h2><ul><li>Mon, Dec 21 · 18:20 — <a href="https://www.meetup.com/find/at--vienna/" target="_blank" rel="noopener noreferrer">PCE Philosophic Conversation in English</a>: Small-group English discussion hosted by Vienna Evening Talks (free / café drink).</li><li>Mon, Dec 21 · 19:00 — <a href="https://www.meetup.com/find/at--vienna/" target="_blank" rel="noopener noreferrer">Pub Quiz at Pickwicks</a>: Relaxed social quiz night with Making Friends Vienna Social Events (drinks/food self-paid).</li><li>Tue, Dec 22 · 19:00 — <a href="https://www.meetup.com/find/at--vienna/" target="_blank" rel="noopener noreferrer">Board Game Tuesday</a>: Friendly tabletop evening hosted by FUSE: Belonging Matters (check Meetup listing for venue details).</li></ul>
-    <footer>
-      <span>Refreshed daily around 8:00 AM Vienna time</span>
-      <span>Last built: 2026-12-20 13:15 UTC</span>
-    </footer>
+<ul><li>Federal Council gives final green light to ÖBB structural reform (Dec 18, 2026): Following the National Council&#x27;s vote on December 10, Austria&#x27;s Federal Council approved the amendment to the Federal Railways Act on December 17 (<a href="https://www.bmimi.gv.at/en/service/press/releases/2026/1218-oebb.html" target="_blank" rel="noopener noreferrer">BMIMI Press Release</a>). It is the largest reorganization of Austrian Federal Railways since 2003: Passenger Transport and Rail Cargo Austria convert into GmbH companies reporting directly to ÖBB Holding, while ÖBB-Infrastruktur remains an independent AG. Expected savings are around €80 million per year, paired with the PR 26 production reform launching July 1, 2027 (<a href="https://www.bmimi.gv.at/en/service/press/releases/2026/1022-oebb.html" target="_blank" rel="noopener noreferrer">BMIMI October Release</a>).</li><li>Climate Ticket price cap saves riders ~€22: Alongside the rail reform, the government capped the upcoming Austrian Climate Ticket adjustment so passengers pay roughly €22 less per ticket than originally projected under inflation indexing (<a href="https://www.bmimi.gv.at/en/service/press/releases/2026/1022-oebb.html" target="_blank" rel="noopener noreferrer">BMIMI</a>).</li><li>Digital-only 2027 motorway vignette — lock in 2026 pricing by Dec 31: Since December 1, 2026, only digital vignettes are sold for the 2027 vignette year (<a href="https://www.checkeverything.at/en/blog/vignette-driving-costs-austria-2026" target="_blank" rel="noopener noreferrer">CheckEverything.at</a>). Buying the 2027 annual passenger-car vignette by December 31, 2026 keeps the €106.80 rate before it rises to €108.90 on January 1, 2027 (2-month: €32.00 → €32.60; 10-day: €12.80 → €13.00–€13.10; 1-day: €9.60 → €9.80, per <a href="https://www.vintrica.com/en/blog/vignette-austria-prices/" target="_blank" rel="noopener noreferrer">vintrica</a> and <a href="https://croatiaatlas.com/stories/austria-vignette-2027-price-buy-by-31-december-croatia-drive" target="_blank" rel="noopener noreferrer">CroatiaAtlas</a>). Physical 2026 stickers stay valid through January 31, 2027. Note: online consumer purchases include an 18-day waiting period before validity starts, while in-person purchases take effect immediately (<a href="https://www.bike-magazin.de/en/tours/austria/from-1-december-digital-only-austria-s-toll-sticker-says-servus/" target="_blank" rel="noopener noreferrer">Bike Magazin</a>).</li></ul><h2 id="vienna-local" class="sec-h">🏛️ Vienna Local</h2><ul><li>Wiener Linien unveils 2027 modernisation roadmap (Dec 18, 2026): Next year Wiener Linien will renew roughly 14.5 km of tram tracks and 80 switches (following 12.5 km renewed in 2026, plus the new 3.1 km Line 18 extension to Stadion) (<a href="https://www.wienerlinien.at/web/wl-en/modernisation-projects-2027" target="_blank" rel="noopener noreferrer">Wiener Linien</a>). Bundled projects aimed at avoiding repeat excavations include: Ring, Schwedenplatz &amp; Taborstraße (Jan–Nov, ~5 km of track plus U4 tunnel waterproofing at Julius-Raab-Platz); Lainzer Straße (Mar–end of 2027, ~2.7 km plus new green spaces and a two-way bike path); and Linzer Straße &amp; Schloßallee (Apr–mid-Sep).</li><li>2027 U-Bahn upgrades &amp; step-free access: Expect spring/summer U3 switch renewals near Erdberg and Johnstraße, U6 platform and signalling upgrades at Währinger Straße–Volksoper and Neue Donau, and two new step-free lifts at U3 Gasometer (<a href="https://www.wienerlinien.at/web/wl-en/modernisation-projects-2027" target="_blank" rel="noopener noreferrer">Wiener Linien</a>).</li><li>Final day: Wiener Linien Advent Market at Verkehrsmuseum Remise: Today (Sunday, Dec 20, 2:00–9:00 PM) is the closing afternoon at Fruethstraße 2, 1030 Vienna — enjoy punch inside a vintage E1 tram, a historic transit flea market (open until 8:00 PM), and free Wiener Linien Christmas postcard mailing (<a href="https://wienuncovered.com/en/advent-market-trams-remise-vienna/" target="_blank" rel="noopener noreferrer">Wien Uncovered</a>).</li><li>Recent historic reopening: Vienna&#x27;s Theatermuseum at Lobkowitz Palace reopened on December 2 after an 11-month renovation, featuring a Klimt showcase (<a href="https://heni.com/news/article/vienna-s-theatermuseum-to-reopen-with-klimt-showcase-after-11-month-revamp" target="_blank" rel="noopener noreferrer">HENI News</a>).</li><li>Quick transit note: Use U-Bahn, trams, and buses for normal city trips today; check the live ÖBB planner before regional or airport rail journeys due to ongoing inner-city S-Bahn trunk-line works between Wien Hauptbahnhof and Praterstern (<a href="https://totallyvienna.com/news/vienna-transport-fares-and-works-2026/index.html" target="_blank" rel="noopener noreferrer">Totally Vienna</a>).</li></ul><h2 id="expat-events" class="sec-h sec-h-accent">🎭 Expat Culture &amp; Events</h2><figure class="section-figure"><div class="img-wrap"><img src="assets/vienna-cafe-social.jpg" alt="Warm interior of a classic Viennese coffeehouse at dusk with marble tables, coffee cups, and small groups chatting over a board game"></div><figcaption>Coffeehouse conversation tables, writing sessions, and low-key social meetups remain Vienna's easiest ways to meet fellow English speakers. Editorial illustration.</figcaption></figure><div class="table-wrap"><table><thead><tr><td><p>Event &amp; Vibe</p></td><td><p>When &amp; Where</p></td><td><p>Approx. Price</p></td><td><p>Notes</p></td><tbody></tbody></tr><tr><td><p><a href="https://viennaeventradar.at/en/event/2026-12-01-pop-up-adventkalender-mdw" target="_blank" rel="noopener noreferrer">mdw Pop-up Advent Calendar</a> — Live loop music (&quot;Bring on the Loop with Jonas Kägi&quot;)</p></td><td><p>Sun, Dec 20 · 16:00Vorplatz U-Bahn Handelskai (1200)</p></td><td><p>Free</p></td><td><p>No ticket or registration. Mon Dec 21 edition is at Carla Nord (16:00, 1210).</p></td></tr><tr><td><p><a href="https://navadalastories.com/free-things-to-do-in-vienna-in-december-2026/" target="_blank" rel="noopener noreferrer">International Advent Singing</a> — Austrian &amp; international choirs indoors</p></td><td><p>Sun, Dec 20 · 15:30–19:00Rathaus Festsaal (Lichtenfelsgasse, 1010)</p></td><td><p>Free</p></td><td><p>Final day. Warm indoor option with open seating.</p></td></tr><tr><td><p><a href="https://navadalastories.com/free-things-to-do-in-vienna-in-december-2026/" target="_blank" rel="noopener noreferrer">Blumengärten Hirschstetten Lights</a> — Flower exhibition &amp; outdoor light trail</p></td><td><p>Sun, Dec 20 · 10:00–20:00Quadenstraße 15 (1220)</p></td><td><p>Free entry</p></td><td><p>Final day. Food and warm drinks cost extra.</p></td></tr><tr><td><p><a href="https://navadalastories.com/free-things-to-do-in-vienna-in-december-2026/" target="_blank" rel="noopener noreferrer">Rudolfsheim-Fünfhaus Christmas Village</a> — Relaxed neighborhood Advent market</p></td><td><p>Sun, Dec 20 · 15:00–20:00Kardinal-Rauscher-Platz (1150)</p></td><td><p>Free entry</p></td><td><p>Final day. Calmer alternative to Rathausplatz.</p></td></tr><tr><td><p><a href="https://www.meetup.com/find/at--vienna/" target="_blank" rel="noopener noreferrer">Sprachen Café</a> — Multilingual language exchange (DE/EN &amp; more)</p></td><td><p>Sun, Dec 20 · 14:00See Meetup RSVP</p></td><td><p>Free / café drink</p></td><td><p>Easygoing drop-in way to meet locals and English speakers.</p></td></tr><tr><td><p><a href="https://www.meetup.com/find/at--vienna/" target="_blank" rel="noopener noreferrer">Shut Up &amp; Write!® at Café Pierre</a> — Quiet writing &amp; friendly social chat</p></td><td><p>Sun, Dec 20 · 18:00Café Pierre (Meetup)</p></td><td><p>Free / café drink</p></td><td><p>Low-pressure meetup for remote workers and writers.</p></td></tr><tr><td><p><a href="https://www.meetup.com/find/at--vienna/" target="_blank" rel="noopener noreferrer">Sunday Screenings in the Living Room</a> — FilmStory curated movie &amp; chat</p></td><td><p>Sun, Dec 20 · 18:00Central Vienna (Meetup RSVP)</p></td><td><p>Free / RSVP</p></td><td><p>Relaxed weekly community film evening.</p></td></tr><tr><td><p><a href="https://www.wienmuseum.at/event/3277" target="_blank" rel="noopener noreferrer">Wien Museum: &quot;Vienna becomes a Metropolis&quot;</a> — 60-min English guided tour</p></td><td><p>Sun, Dec 20 · 14:45–15:45Karlsplatz 8 (1040)</p></td><td><p>€5.00</p></td><td><p>Permanent collection is free; English tour ticket required.</p></td></tr></thead></table></div><h2>Upcoming English-friendly lookahead (Mon–Tue)</h2><ul><li>Mon, Dec 21 · 18:20 — <a href="https://www.meetup.com/find/at--vienna/" target="_blank" rel="noopener noreferrer">PCE Philosophic Conversation in English</a>: Small-group English discussion hosted by Vienna Evening Talks (free / café drink).</li><li>Mon, Dec 21 · 19:00 — <a href="https://www.meetup.com/find/at--vienna/" target="_blank" rel="noopener noreferrer">Pub Quiz at Pickwicks</a>: Relaxed social quiz night with Making Friends Vienna Social Events (drinks/food self-paid).</li><li>Tue, Dec 22 · 19:00 — <a href="https://www.meetup.com/find/at--vienna/" target="_blank" rel="noopener noreferrer">Board Game Tuesday</a>: Friendly tabletop evening hosted by FUSE: Belonging Matters (check Meetup listing for venue details).</li></ul>
   </main>
+
+  <footer>
+    <span>Refreshed daily around 2:00–3:00 AM Vienna time</span>
+    <span>Last built: 2026-12-20 13:22 UTC</span>
+  </footer>
 </body>
 </html>
