@@ -3,8 +3,8 @@ name: Update Vienna Daily Briefing
 on:
   workflow_dispatch:
   schedule:
-    # Daily fallback at 07:30 UTC (08:30 CET in winter / 09:30 CEST in summer)
-    - cron: '30 7 * * *'
+    # Daily rebuild at 02:00 UTC (03:00 CET in winter / 04:00 CEST in summer)
+    - cron: '0 2 * * *'
   push:
     branches:
       - main
