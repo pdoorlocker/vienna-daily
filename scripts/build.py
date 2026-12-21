@@ -123,6 +123,8 @@ class CleanDocParser(HTMLParser):
         raw = "".join(self.out)
         raw = re.sub(r"<p>\s*</p>", "", raw)
         raw = re.sub(r"<h[1-4]>\s*</h[1-4]>", "", raw)
+        raw = re.sub(r"<li>\s*(?:<br\s*/?>)?\s*</li>", "", raw)
+        raw = re.sub(r"<ul[^>]*>\s*</ul>", "", raw)
         raw = re.sub(r"<hr\s*/?>", "", raw)
         return raw.strip()
 
@@ -198,6 +200,19 @@ def clean_table(table_html: str) -> str:
         + "</tr></thead>"
     )
 
+    def split_outside_links(cell_html: str, sep: str = " — ") -> tuple[str, str] | None:
+        """Split cell_html on the first sep that is not inside an <a>...</a> tag."""
+        parts = re.split(r"(<a\b[^>]*>.*?</a>)", cell_html, flags=re.S | re.I)
+        prefix = []
+        for i, part in enumerate(parts):
+            if i % 2 == 0 and sep in part:
+                before, after = part.split(sep, 1)
+                lead = "".join(prefix) + before
+                sub = after + "".join(parts[i + 1 :])
+                return lead.strip(), sub.strip()
+            prefix.append(part)
+        return None
+
     body_rows = []
     for r in rows[1:]:
         cells = extract_cells(r)
@@ -207,11 +222,17 @@ def clean_table(table_html: str) -> str:
         for idx, c in enumerate(cells):
             c = re.sub(r"^(?:<br\s*/?>)+|(?:<br\s*/?>)+$", "", c.strip())
             plain = strip_tags(c)
-            # First column: bold event link/title, break subtitle nicely on em-dash
-            if idx == 0 and " — " in c:
-                lead, sub = c.split(" — ", 1)
-                c_fmt = f"<strong>{lead.strip()}</strong><br>{sub.strip()}"
-                tds.append(f"<td>{c_fmt}</td>")
+            # First column: bold lead (vibe or title) and break subtitle on em-dash outside <a> tags
+            if idx == 0:
+                split_res = split_outside_links(c, " — ")
+                if split_res:
+                    lead, sub = split_res
+                    # Avoid double-wrapping if lead is already wrapped in <strong>/<b>
+                    if not re.match(r"^<(?:strong|b)\b.*</(?:strong|b)>$", lead, flags=re.S | re.I):
+                        lead = f"<strong>{lead}</strong>"
+                    tds.append(f"<td>{lead}<br>{sub}</td>")
+                else:
+                    tds.append(f"<td>{c}</td>")
             elif idx == 1:
                 if "<br>" in c:
                     dt_part, where_part = c.split("<br>", 1)

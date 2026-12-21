@@ -71,6 +71,39 @@ def render_section_header(title: str) -> str:
     )
 
 
+def wrap_html_lines(doc: str, max_len: int = 800) -> str:
+    """Ensure no HTML line exceeds SMTP's 998-char line limit by breaking safely."""
+    doc = re.sub(r"(</(?:tr|td|table|div|li|ol|ul|h[1-6]|p)>)(<)", r"\1\n\2", doc)
+    out_lines: list[str] = []
+    for line in doc.splitlines():
+        if len(line) <= max_len:
+            out_lines.append(line)
+            continue
+        parts = re.split(r"(<[^>]+>)", line)
+        cur = ""
+        for part in parts:
+            if not part:
+                continue
+            if part.startswith("<"):
+                if cur and len(cur) + len(part) > max_len:
+                    out_lines.append(cur.rstrip())
+                    cur = part
+                else:
+                    cur += part
+            else:
+                for token in re.split(r"(\s+)", part):
+                    if not token:
+                        continue
+                    if cur and len(cur) + len(token) > max_len and token.isspace():
+                        out_lines.append(cur.rstrip())
+                        cur = ""
+                    else:
+                        cur += token
+        if cur:
+            out_lines.append(cur.rstrip())
+    return "\n".join(out_lines) + "\n"
+
+
 def render_austria_section(section_html: str) -> str:
     if not section_html:
         return ""
@@ -244,6 +277,8 @@ def render_events_section(section_html: str) -> str:
     if m_ul:
         lis = re.findall(r"<li>(.*?)</li>", m_ul.group(1), flags=re.S)
         for li in lis:
+            if not strip_tags(li):
+                continue
             rows.append(
                 f'<tr><td style="padding:6px 0;border-bottom:1px solid {COLOR_HAIR};'
                 f'font-family:{FONT_SANS};font-size:14px;line-height:1.55;color:{COLOR_INK2};">'
@@ -257,7 +292,7 @@ def render_events_section(section_html: str) -> str:
 def render_sources_section(section_html: str) -> str:
     if not section_html:
         return ""
-    lis = re.findall(r"<li>(.*?)</li>", section_html, flags=re.S)
+    lis = [li for li in re.findall(r"<li>(.*?)</li>", section_html, flags=re.S) if strip_tags(li)]
     if not lis:
         return ""
     items = "".join(
@@ -398,7 +433,7 @@ def build_email_from_index(index_html: str, site_url: str) -> tuple[str, str, st
 </body>
 </html>
 """
-    return subject, preview_text, email_html
+    return subject, preview_text, wrap_html_lines(email_html)
 
 
 def brevo_request(method: str, path: str, api_key: str, payload: dict | None = None) -> tuple[int, dict]:
