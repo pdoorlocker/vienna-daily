@@ -360,6 +360,13 @@ def build_email_from_index(index_html: str, site_url: str) -> tuple[str, str, st
           <!-- Briefing Sections -->
           {body_rows}
 
+          <!-- Share prompt -->
+          <tr>
+            <td style="padding:20px 0 16px 0;font-family:{FONT_SANS};font-size:13px;line-height:1.5;color:{COLOR_MUTE};">
+              Know someone in Vienna who&rsquo;d enjoy a calm 2-minute morning read? Forward this email or share <a href="{site_url_esc}" style="color:{COLOR_ACCENT_TEXT};text-decoration:underline;">{html.escape(site_url.replace("https://", "").replace("http://", ""))}</a>.
+            </td>
+          </tr>
+
           <!-- Footer -->
           <tr>
             <td style="padding:28px 0 0 0;border-top:2px solid {COLOR_INK};">
