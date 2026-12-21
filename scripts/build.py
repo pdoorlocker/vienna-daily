@@ -1010,10 +1010,11 @@ PAGE_TEMPLATE = """<!DOCTYPE html>
 
 
 def build_signup_html(archive_href: str) -> str:
-    """Render beehiiv subscribe button or POST email form when SIGNUP_ACTION is configured."""
+    """Render hosted subscribe button (Brevo/beehiiv) or POST form when SIGNUP_ACTION is set."""
     if SIGNUP_ACTION:
         action_esc = html.escape(SIGNUP_ACTION, quote=True)
-        if "beehiiv.com" in SIGNUP_ACTION:
+        hosted_domains = ("beehiiv.com", "sibforms.com", "brevo.com")
+        if any(domain in SIGNUP_ACTION.lower() for domain in hosted_domains):
             return (
                 '  <aside class="signup-bar" aria-label="Daily email signup">'
                 '<p class="signup-copy"><strong>Get this in your inbox</strong> each morning — free, short, expat-friendly Vienna briefing.</p>'

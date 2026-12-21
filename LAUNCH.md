@@ -1,40 +1,52 @@
-# 30-Day Low-Effort Launch Kit
+# Launch & Automation Guide (Brevo + GitHub Actions)
 
-Everything in the repo is wired so you can flip on email collection and a daily Telegram digest whenever you're ready.
+Your daily briefing builds automatically from your published Google Doc, deploys to GitHub Pages, and emails your subscriber list via **Brevo Free** (300 emails/day, up to 100,000 contacts, $0/mo) with zero manual daily work.
 
-## 1. Turn on the live email signup form (5 min)
-Create a free account on **Buttondown**, **Beehiiv**, or **Formspree** and grab your form's `POST` URL. Then set it as a GitHub Actions variable:
+## 1. Set up Brevo (5–10 min)
+1. Create a free account at [brevo.com](https://www.brevo.com/).
+2. **Verify your sender:** Go to **Settings → Senders, Domains & Dedicated IPs → Senders** and verify the email address you want to send from.
+3. **Create a subscriber list:** Go to **Contacts → Lists** → create a list (e.g. `Vienna Daily Briefing`) and note its numeric **List ID** (shown next to the list name, e.g. `#2`).
+4. **Create a signup form:** Go to **Contacts → Forms → Subscription** → build a simple email-only form connected to that list → copy the hosted form URL (`https://...sibforms.com/...`).
+5. **Create an API key:** Go to **Settings → SMTP & API → API Keys → Generate a new API key** and copy it.
 
-```bash
-gh variable set SIGNUP_ACTION --body "https://your-form-endpoint-here"
-```
-
-On the next build, the signup strip at the top of `index.html` and `archive/` automatically switches from "coming soon" to a working email signup form.
-
-## 2. Optional: Turn on daily Telegram channel posts (5 min)
-1. Message `@BotFather` in Telegram → `/newbot` → copy the bot token.
-2. Create a public Telegram channel (e.g. `@viennadailybriefing`) and add your bot as an admin with permission to post messages.
-3. Add two GitHub Actions secrets:
+## 2. Add GitHub Actions secret & variables
+In your repo (**Settings → Secrets and variables → Actions**), or via `gh` CLI:
 
 ```bash
-gh secret set TELEGRAM_BOT_TOKEN --body "YOUR_BOT_TOKEN"
-gh secret set TELEGRAM_CHAT_ID --body "@your_channel_handle"
+# Secret (keep private)
+gh secret set BREVO_API_KEY --body "xkeysib-..."
+
+# Variables
+gh variable set BREVO_LIST_ID --body "2"
+gh variable set BREVO_SENDER_EMAIL --body "you@yourdomain.com"
+gh variable set BREVO_SENDER_NAME --body "Vienna & Austria Daily Briefing"
+gh variable set SIGNUP_ACTION --body "https://your-brevo-sibforms-url"
 ```
 
-The workflow will automatically post a 3-bullet summary + link after each morning rebuild.
+## 3. Test before going live
+1. Go to **Actions → Update Vienna Daily Briefing → Run workflow**.
+2. Leave `send_email` unchecked and enter your own address in **`test_email`**.
+3. Confirm the formatted editorial briefing lands cleanly in your inbox.
 
-## 3. Ready-to-copy outreach templates
+**Safety guardrails built in:**
+- `git push` commits **never** send emails — only the daily `02:00 UTC` schedule (or a manual `workflow_dispatch` with `send_email` checked) sends to your list.
+- If `BREVO_API_KEY` or `BREVO_SENDER_EMAIL` is not set yet, the email step skips cleanly without failing the build.
+
+## 4. Local dry-run preview
+```bash
+python3 scripts/send_email.py --dry-run --out /tmp/briefing-email.html
+open /tmp/briefing-email.html
+```
+
+## 5. Ready-to-copy outreach templates
 
 ### Community post (r/wien / Vienna expat Facebook groups)
-> Quick Vienna & Austria roundup for Sunday (Dec 20):
-> - Federal Council gave final approval to the ÖBB restructuring (~€80M/yr expected savings) and capped the Climate Ticket hike (~€22 less than projected).
-> - Reminder for drivers: 2027 digital-only motorway vignette is €106.80 if bought by Dec 31 (rising to €108.90 on Jan 1).
-> - Wiener Linien unveiled its 2027 track/lift upgrade roadmap; today is also the last day for the Remise tram Advent market and Rathaus Advent Singing (free).
+> Quick Vienna & Austria roundup for today:
+> - [Top national story + figure]
+> - [Top Vienna transit / municipal update]
+> - [Top free/budget English-friendly event]
 >
 > I put together a clean, free 2-minute daily briefing for expats (no ads, no paywall, archive saved daily): https://pdoorlocker.github.io/vienna-daily/
 
 ### Organizer DM / tag template
 > Hi! Just wanted to share that we featured [Event Name] in today's free Vienna & Austria Daily Briefing for English-speaking locals and expats: https://pdoorlocker.github.io/vienna-daily/ — thanks for putting it on!
-
-## 4. Day-30 check-in
-Skip vanity pageviews. Check **email subscribers** + **Telegram channel members**. If you pass 100–250 engaged subscribers organically with light weekly posting, automate the daily email send and pitch your first local sponsor (German school, tax advisor, relocation service, or clinic).

@@ -2,9 +2,15 @@ name: Update Vienna Daily Briefing
 
 on:
   workflow_dispatch:
-  schedule:
-    # Daily rebuild at 02:00 UTC (03:00 CET in winter / 04:00 CEST in summer)
-    - cron: '0 2 * * *'
+    inputs:
+      send_email:
+        description: 'Send daily briefing email via Brevo after build'
+        type: boolean
+        default: false
+      test_email:
+        description: 'Optional test email address (sends test only, not full list)'
+        type: string
+        default: ''
   push:
     branches:
       - main
@@ -53,6 +59,19 @@ jobs:
             git push
           fi
 
+      - name: Send daily briefing via Brevo
+        if: >-
+          github.event_name == 'workflow_dispatch' &&
+          (inputs.send_email == true || inputs.send_email == 'true' || inputs.test_email != '')
+        env:
+          BREVO_API_KEY: ${{ secrets.BREVO_API_KEY }}
+          BREVO_LIST_ID: ${{ vars.BREVO_LIST_ID }}
+          BREVO_SENDER_EMAIL: ${{ vars.BREVO_SENDER_EMAIL }}
+          BREVO_SENDER_NAME: ${{ vars.BREVO_SENDER_NAME }}
+          BREVO_REPLY_TO: ${{ vars.BREVO_REPLY_TO }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          TEST_EMAIL: ${{ inputs.test_email }}
+        run: python3 scripts/send_email.py
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
