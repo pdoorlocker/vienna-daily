@@ -12,7 +12,7 @@ import urllib.error
 import urllib.request
 
 BREVO_API_BASE = "https://api.brevo.com/v3"
-DEFAULT_SITE_URL = "https://pdoorlocker.github.io/vienna-daily"
+DEFAULT_SITE_URL = "https://vienna.niceweatherwerehaving.com"
 DEFAULT_SENDER_NAME = "Vienna & Austria Daily Briefing"
 
 FONT_SERIF = "Georgia, 'Times New Roman', serif"

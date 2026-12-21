@@ -14,7 +14,7 @@ DOC_URL = os.environ.get("DOC_URL", "").strip()
 OUTPUT_PATH = os.environ.get("OUTPUT_PATH", "index.html")
 ARCHIVE_DIR = os.environ.get("ARCHIVE_DIR", "archive").strip()
 SIGNUP_ACTION = os.environ.get("SIGNUP_ACTION", "").strip()
-SITE_URL = os.environ.get("SITE_URL", "https://pdoorlocker.github.io/vienna-daily/").strip().rstrip("/")
+SITE_URL = os.environ.get("SITE_URL", "https://vienna.niceweatherwerehaving.com").strip().rstrip("/")
 SITE_DESCRIPTION = (
     "A free 2-minute daily briefing for expats and English speakers in Vienna "
     "— national policy, transit updates, and budget-friendly local events."

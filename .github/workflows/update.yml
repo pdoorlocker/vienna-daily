@@ -40,6 +40,7 @@ jobs:
         env:
           DOC_URL: ${{ vars.DOC_URL }}
           SIGNUP_ACTION: ${{ vars.SIGNUP_ACTION }}
+          SITE_URL: ${{ vars.SITE_URL }}
         run: |
           if [ -n "$DOC_URL" ]; then
             python3 scripts/build.py
