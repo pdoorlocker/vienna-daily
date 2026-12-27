@@ -36,16 +36,17 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Rebuild index.html and archive from published Google Doc
+      - name: Rebuild index.html and archive from published Google Sheet CSV
         env:
+          SHEET_CSV_URL: ${{ vars.SHEET_CSV_URL }}
           DOC_URL: ${{ vars.DOC_URL }}
           SIGNUP_ACTION: ${{ vars.SIGNUP_ACTION }}
           SITE_URL: ${{ vars.SITE_URL }}
         run: |
-          if [ -n "$DOC_URL" ]; then
+          if [ -n "$SHEET_CSV_URL" ] || [ -n "$DOC_URL" ]; then
             python3 scripts/build.py
           else
-            echo "DOC_URL repository variable not set yet — keeping existing index.html"
+            echo "SHEET_CSV_URL repository variable not set yet — keeping existing index.html"
           fi
 
       - name: Commit updated briefing and archive if changed
