@@ -246,6 +246,19 @@ def render_events_section(section_html: str) -> str:
                     f'color:{COLOR_MUTE};margin-top:4px;">{col_notes}</div>'
                     if col_notes else ""
                 )
+                when_parts = re.split(r"<br\s*/?>", col_when, maxsplit=1, flags=re.I)
+                if len(when_parts) == 2:
+                    when_div = (
+                        f'<div style="font-family:{FONT_SANS};font-size:13px;line-height:1.45;'
+                        f'color:{COLOR_INK2};margin-top:4px;">{when_parts[0].strip()}</div>'
+                        f'<div style="font-family:{FONT_SANS};font-size:13px;line-height:1.45;'
+                        f'color:{COLOR_INK2};margin-top:1px;">{when_parts[1].strip()}</div>'
+                    )
+                else:
+                    when_div = (
+                        f'<div style="font-family:{FONT_SANS};font-size:13px;line-height:1.45;'
+                        f'color:{COLOR_INK2};margin-top:4px;">{col_when}</div>'
+                    )
                 event_rows.append(
                     f'<tr><td style="padding:12px 0;border-bottom:1px solid {COLOR_HAIR};">'
                     f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">'
@@ -254,8 +267,7 @@ def render_events_section(section_html: str) -> str:
                     f'<td align="right" style="font-family:{FONT_MONO};font-size:12px;font-weight:700;color:{price_color};'
                     f'white-space:nowrap;vertical-align:top;padding-left:12px;">{html.escape(col_price)}</td>'
                     f'</tr></table>'
-                    f'<div style="font-family:{FONT_SANS};font-size:13px;line-height:1.45;'
-                    f'color:{COLOR_INK2};margin-top:4px;">{col_when}</div>'
+                    f"{when_div}"
                     f"{notes_div}"
                     f"</td></tr>"
                 )

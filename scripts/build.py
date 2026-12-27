@@ -85,7 +85,7 @@ def bold_key_figures(text_html: str) -> str:
             out.append(p)
         else:
             new_p, count = re.subn(
-                r"(~?€\s?\d+(?:[.,]\d{2})?(?:\s*(?:million|billion|less))?)",
+                r"(~?€\s?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?(?:\s*(?:million|billion|less))?)",
                 r"<strong>\1</strong>",
                 p,
                 count=1,
